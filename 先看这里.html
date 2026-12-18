@@ -11,10 +11,13 @@ b{color:#9e3e1c}a{color:#984022;text-underline-offset:4px}li{padding:5px}li::mar
 .shot{width:100%;border:1px solid #ead9c7;border-radius:16px}summary{cursor:pointer;color:#884124}details{margin:20px 0}p{margin:.8em 0}
 @media(max-width:670px){.hero{display:block}.hero img{width:100%}header span{display:none}}
 </style></head><body><main>
-<header><div><img src="web/paw.svg" alt="">遇见你之前 · 宠物时光机</div><span>Windows 本地版　/　v0.1.1 预览版</span></header>
+<header><div><img src="web/paw.svg" alt="">遇见你之前 · 宠物时光机</div><span>Windows 本地版　/　v0.1.2 预览版</span></header>
 <div class="hero"><div><b class="tag">从这里开始</b><h1>一张照片，<br>让它跳支舞。</h1><p>还可以看看 AI 想象中，它 1、2、5 个月时是什么样子。右侧是项目的猫狗样片。</p><p>这是离线阅读的图解说明。请在解压后的文件夹里双击相应脚本。</p></div>
 <img src="docs/images/dance.gif" alt="AI 生成的橘猫和金毛舞蹈"></div>
-<details><summary>v0.1.0 安装失败，怎么继续？</summary><p>请把 <a href="https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.1/Pet-Time-Machine-v0.1.1.zip">v0.1.1 预览版</a> 解压到新文件夹，关闭旧版安装窗口，双击新文件夹里的 <b>一键安装.bat</b>。沿用原来的 Ubuntu 用户和运行目录（如设置过 <code>PTM_HOME</code>，请保持不变），即可复用已安装且版本匹配的依赖和校验通过的模型。旧版 pip 的临时下载可能需要重下。</p></details>
+<details><summary>已经装好完整版，如何升级到 v0.1.2？</summary>
+<p>把 <a href="https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.2/Pet-Time-Machine-v0.1.2.zip">v0.1.2 预览版</a> 解压到新文件夹，在旧版终端按 Ctrl+C 停止服务。沿用原来的 Ubuntu 用户和运行目录，直接双击新文件夹里的 <b>启动宠物时光机.bat</b>，无需重新下载模型。</p>
+<p>新版修复了猫咪近照中的一种毛色误判。如果猫咪有蓝眼睛和白鼻梁，新版能减少舞蹈短片中白毛发暗、眼睛过蓝的情况。旧视频保持原样，需用原照重新生成才能看到变化。新画面仍可能有颜色差异或局部变形。</p></details>
+<details><summary>旧版安装失败，怎么继续？</summary><p>请把 v0.1.2 预览版解压到新文件夹，关闭旧版安装窗口，双击新文件夹里的 <b>一键安装.bat</b>。沿用原来的 Ubuntu 用户和运行目录（如设置过 <code>PTM_HOME</code>，请保持不变），即可复用已安装且版本匹配的依赖和校验通过的模型。v0.1.0 的 pip 临时下载可能需要重下。</p></details>
 <h2>先把运行环境准备好</h2>
 <p>两种模式都要用 64 位 x86 Windows、WSL 2 和 Ubuntu 24.04。完整解压 ZIP，双击 <b>环境检查.bat</b>。已装好的电脑可直接往下看。</p>
 <details open><summary>第一次用 WSL</summary><p>在开始菜单找到 PowerShell，以管理员身份打开，执行 <code>wsl --install -d Ubuntu-24.04</code>，按提示重启并打开 Ubuntu 设置用户名和密码。平时运行项目请用普通用户。</p><p>用 <code>wsl --list --verbose</code> 检查 Ubuntu-24.04 的版本列为 2。详情见 <a href="https://learn.microsoft.com/zh-cn/windows/wsl/install" target="_blank" rel="noopener noreferrer">微软官方安装说明</a>。</p></details>

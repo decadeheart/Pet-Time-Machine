@@ -201,7 +201,7 @@ class VideoEngine:
         stats={'pose_s':round(ready-start,2),'motion_s':round(motion,2),'decode_s':round(decode,2),
                'peak_GiB':round(torch.cuda.max_memory_allocated()/GiB,2),
                'reserved_GiB':round(torch.cuda.max_memory_reserved()/GiB,2)}
-        self.coat.match(target,pet,takes,checkpoint)
+        self.coat.match(target,pet,takes,checkpoint,blue_eyes=(style=='blue'))
         corrected=perf_counter()
         stats['colour_s']=round(corrected-decoded,2)
         data=encode_clip(takes[0],OUTPUT_FPS,checkpoint,takes[1])

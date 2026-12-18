@@ -43,14 +43,13 @@ class Coat:
         square.paste(small,(x,y))
         pred=self.model(self.transform(square)[None])['out'][0].softmax(0)[self.ids[pet]]
         prob=cv2.resize(pred.numpy(),(360,360))[y:y+h,x:x+w]
-        mask=cv2.erode((prob>.72).astype(np.uint8),np.ones((5,5),np.uint8))
-        if mask.sum()<max(700,.045*w*h):return None,pet
         rgb=np.asarray(small)
+        mask,variant=subject_mask(rgb,prob,pet,eyes)
+        if mask is None:return None,pet
         lab=cv2.cvtColor(rgb,cv2.COLOR_RGB2LAB)
-        variant=cat_variant(rgb,mask) if eyes and pet=='cat' else pet
         return lab[mask!=0],variant
 
-    def match(self,target,pet,takes,check):
+    def match(self,target,pet,takes,check,*,blue_eyes=False):
         check()
         if target is None:return False
         samples=[]
@@ -60,11 +59,41 @@ class Coat:
             if group is not None:samples.append(group)
         if len(samples)<2:return False
         lut=colour_lut(np.concatenate(samples),target)
+        iris=iris_reference(target) if blue_eyes else None
         for take in takes:
             for i,frame in enumerate(take):
                 if i%8==0:check()
                 take[i]=correct(frame,lut)
+                if iris is not None:balance_blue(take[i],iris)
         return True
+
+
+def subject_mask(rgb,prob,pet,eyes):
+    kernel=np.ones((5,5),np.uint8)
+    mask=cv2.erode((prob>.72).astype(np.uint8),kernel)
+    minimum=max(700,.045*mask.size)
+    count=mask.sum()
+    variant=pet
+    if eyes and pet=='cat' and count>=700:
+        variant=cat_variant(rgb,mask)
+        # DeepLab can mark only the forehead as certain in a close portrait.
+        # Recover the connected face, never isolated blue background patches.
+        def connected(threshold):
+            expanded=cv2.erode((prob>threshold).astype(np.uint8),kernel)
+            _,labels=cv2.connectedComponents(expanded)
+            anchor=np.bincount(labels[mask!=0]).argmax()
+            return (labels==anchor).astype(np.uint8)
+        if variant!='blue-point':
+            face=connected(.55)
+            if face.sum()>=minimum and cat_variant(rgb,face)=='blue-point':
+                variant='blue-point'
+        if variant=='blue-point':
+            # Sample the white coat too, rather than matching the entire
+            # generated animal to a narrow patch of darker forehead fur.
+            body=connected(.40)
+            if body.sum()>=minimum:return body,variant
+    if count<minimum:return None,pet
+    return mask,variant
 
 
 def cat_variant(rgb,mask):
@@ -76,10 +105,11 @@ def cat_variant(rgb,mask):
     _,_,stats,centres=cv2.connectedComponentsWithStats(blue.astype(np.uint8))
     candidates=[]
     for (_,_,bw,bh,size),(cx,cy) in zip(stats[1:],centres[1:]):
-        if (max(7,w*h*.00008)<=size<w*h*.028 and cy<y+.72*h
+        if (max(7,w*h*.00008)<=size<w*h*.028 and cy<y+.90*h
                 and .4<bw/max(bh,1)<2.6 and bw<.20*w):
             candidates.append((size,cx,cy))
     candidates=sorted(candidates,reverse=True)[:8]
+    variant='cat'
     for i,(area,ax,ay) in enumerate(candidates):
         for size,bx,by in candidates[i+1:]:
             dx=abs(bx-ax)
@@ -92,15 +122,49 @@ def cat_variant(rgb,mask):
             row=(ay+by)/2
             band=(mask!=0)&(abs(yy-row)<dx*.36)
             face=band&(abs(xx-centre)<dx*.15)
-            sides=band&(abs(xx-centre)>dx*.5)&(abs(xx-centre)<dx*.91)
-            if min(face.sum(),sides.sum())>40:
+            left=band&(xx<centre-dx*.5)&(xx>centre-dx*.91)
+            right=band&(xx>centre+dx*.5)&(xx<centre+dx*.91)
+            # Only accept a low pair for a close-up with a clear white blaze
+            # and darker, neutral fur on BOTH sides. Keep the collar guard
+            # for all other cats, even when two blue tags are visible.
+            low=max(ay,by)>=y+.72*h
+            if low and dx<.30*w:continue
+            if face.sum()>40 and min(left.sum(),right.sum())>20:
                 mid=np.median(rgb[face],axis=0)
-                cheeks=np.median(rgb[sides],axis=0)
-                if (mid.min()>178 and mid.mean()-cheeks.mean()>37 and
-                        np.ptp(cheeks)<47 and np.median(val[mask!=0])>156):
+                cheeks=[np.median(rgb[side],axis=0) for side in (left,right)]
+                if (mid.min()>178 and np.median(val[mask!=0])>156 and
+                        all(mid.mean()-c.mean()>37 and np.ptp(c)<47 for c in cheeks)):
                     return 'blue-point'
-            return 'blue'
-    return 'cat'
+            if not low:variant='blue'
+    return variant
+
+
+def iris_reference(target):
+    # A fixed reference for both takes. Only enabled for confirmed blue eyes.
+    rgb=cv2.cvtColor(target.reshape(-1,1,3),cv2.COLOR_LAB2RGB)
+    hsv=cv2.cvtColor(rgb,cv2.COLOR_RGB2HSV).reshape(-1,3)
+    h,s,v=hsv.T
+    eyes=hsv[(h>=89)&(h<=129)&(s>=55)&(v>=55)]
+    if len(eyes)<16:return None
+    return np.median(eyes[:,0]),*np.percentile(eyes[:,1:],80,axis=0)
+
+
+def balance_blue(frame,reference):
+    # Limit excess neon blue in the close-up. A soft edge leaves pupils,
+    # catchlights, low-chroma fur and the studio background alone.
+    hsv=cv2.cvtColor(frame,cv2.COLOR_RGB2HSV)
+    blue=cv2.inRange(hsv,(88,50,45),(130,255,255))
+    y,x=np.nonzero(blue)
+    if not len(x):return
+    h,s,v=hsv[y,x].astype(np.float32).T
+    hue,sat,value=reference
+    weight=(np.clip(np.minimum(h-88,130-h)/8,0,1)
+            *np.clip((s-50)/50,0,1)*np.clip((v-45)/45,0,1))
+    h+=weight*np.clip((hue-h)*.65,-4,4)
+    s-=weight*np.clip((s-sat)*.68,0,52)
+    v-=weight*np.clip((v-value)*.55,0,44)
+    pixels=np.rint(np.stack((h,s,v),axis=1)).astype(np.uint8)
+    frame[y,x]=cv2.cvtColor(pixels[:,None,:],cv2.COLOR_HSV2RGB)[:,0]
 
 
 def colour_lut(generated,reference):

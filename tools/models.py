@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
-from urllib.request import urlopen
+import time
+from urllib.parse import quote
 
 from cuda import guard_assets
 from cuda.paths import MODELS
+from tools.wheelhouse import fetch
 
 MANIFEST = Path(__file__).with_name("models.json")
 TORCH = "https://download.pytorch.org/models/"
@@ -21,22 +22,12 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def fetch(group, name, path, expected):
+def model_url(group, name):
     repo = group["repository"]
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if repo == TORCH:
-        with urlopen(TORCH + name, timeout=120) as response:
-            data = response.read(48 * 1024 ** 2)
-        if hashlib.sha256(data).hexdigest() != expected:
-            raise RuntimeError("下载文件校验失败 " + name)
-        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-            new = Path(folder) / name
-            new.write_bytes(data)
-            new.replace(path)
-    else:
-        from huggingface_hub import hf_hub_download
-        hf_hub_download(repo, name, revision=group["revision"], local_dir=MODELS / group["folder"],
-                        token=False, force_download=path.exists())
+        return TORCH + quote(name)
+    # Reopen the pinned public URL on each retry, as CDN redirects can expire.
+    return f"https://huggingface.co/{repo}/resolve/{group['revision']}/{quote(name)}"
 
 
 def prepare_assets(install):
@@ -44,7 +35,16 @@ def prepare_assets(install):
         guard_assets.ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name in guard_assets.ASSETS:
         if install:
-            guard_assets.install(name)
+            # The three small guard files have their own verified mirror list.
+            for attempt in range(3):
+                try:
+                    guard_assets.install(name)
+                    break
+                except RuntimeError:
+                    if attempt == 2:
+                        raise RuntimeError(f"{name} 下载或校验失败，请检查网络后重新运行安装。") from None
+                    print(f"{name} 下载中断，准备重试。", flush=True)
+                    time.sleep(2 ** attempt)
         guard_assets.verified(name)
         print("已校验", name, flush=True)
 
@@ -52,13 +52,10 @@ def prepare_assets(install):
         for name, expected in group["files"].items():
             path = MODELS / group["folder"] / name
             print("检查", path.relative_to(MODELS), flush=True)
-            if path.is_file() and digest(path) == expected:
-                continue
-            if not install:
+            if install:
+                fetch(model_url(group, name), path, expected, timeout=120)
+            elif not path.is_file() or digest(path) != expected:
                 raise RuntimeError(f"缺少文件或校验失败 {path}")
-            fetch(group, name, path, expected)
-            if digest(path) != expected:
-                raise RuntimeError(f"SHA-256 校验失败 {path}")
 
 
 def preflight():
@@ -130,4 +127,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError, ValueError) as error:
+        sys.exit(f"模型准备失败。{error}")

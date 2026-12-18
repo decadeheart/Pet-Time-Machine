@@ -2,21 +2,28 @@
 import argparse
 import fcntl
 import hashlib
+from importlib import metadata
 import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
-import tempfile
-from urllib.request import urlopen
 
 PROJECT = Path(__file__).resolve().parents[1]
+# The WSL launcher uses -I, which excludes the script directory.
+if __name__ == "__main__":
+    sys.path.insert(0, str(PROJECT))
+from tools import lock_wheels
+from tools.wheelhouse import fetch
+
 HOME = Path(os.environ.get("PTM_HOME", "~/.local/share/pet-time-machine")).expanduser().resolve()
 VENV = HOME / ".venv"
 PY = VENV / "bin/python"
 STAMP = HOME / "installed.json"
+WHEELS = HOME / "wheels"
 PIP_FILE = "pip-25.3-py3-none-any.whl"
 PIP_URL = "https://files.pythonhosted.org/packages/44/3c/d717024885424591d5376220b5e836c2d5293ce2011523c9de23ff7bf068/" + PIP_FILE
 PIP_HASH = "9655943313a94722b7774661c21049070f6bbb0a1516bf02f7c8d5d9201514cd"
@@ -44,7 +51,8 @@ def configure():
     if "microsoft" in platform.release().lower() and not Path("/proc/sys/fs/binfmt_misc/WSLInterop").exists():
         say("Windows 互操作可能未启用。如浏览器没有自动打开，请手动访问终端中的地址。")
     for relative in ("local_server.py", "web/index.html", "web/app.js", "web/demo-dog.mp4",
-                     "web/dance-preview.js", "tools/models.json", "requirements.txt", "requirements-demo.txt"):
+                     "web/dance-preview.js", "tools/models.json", "tools/wheels.json",
+                     "requirements.txt", "requirements-demo.txt"):
         if not Path(relative).is_file():
             raise SystemExit("项目文件不完整，请先解压整个项目。缺少 " + relative)
 
@@ -90,22 +98,41 @@ def create_env():
     if subprocess.run([str(PY), "-I", "-B", "-c",
                        "import importlib.util as u,sys; sys.exit(u.find_spec('pip') is None)"]).returncode == 0:
         return
-    with tempfile.TemporaryDirectory(dir=HOME / "tmp") as temp:
-        wheel = Path(temp) / PIP_FILE
-        with urlopen(PIP_URL, timeout=60) as response:
-            data = response.read(4 * 1024 ** 2)
-        if hashlib.sha256(data).hexdigest() != PIP_HASH:
-            raise SystemExit("pip 校验失败，已停止安装。请检查下载网络后重试。")
-        wheel.write_bytes(data)
-        subprocess.run([str(PY), "-B", "-s", "-m", "pip", "--isolated", "--disable-pip-version-check",
-                        "install", "--no-index", "--force-reinstall", str(wheel)],
-                       env=dict(os.environ, PYTHONPATH=str(wheel)), check=True)
+    wheel = fetch(PIP_URL, WHEELS / PIP_FILE, PIP_HASH)
+    subprocess.run([str(PY), "-B", "-s", "-m", "pip", "--isolated", "--disable-pip-version-check",
+                    "install", "--no-index", "--force-reinstall", str(wheel)],
+                   env=dict(os.environ, PYTHONPATH=str(wheel)), check=True)
+
+
+def normalized(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def prepare_wheels(lock):
+    pins = lock_wheels.pins(lock)
+    manifest = json.loads(lock_wheels.MANIFEST.read_text(encoding="utf-8"))
+    site = VENV / "lib/python3.12/site-packages"
+    packages = {(normalized(d.name), d.version) for d in metadata.distributions(path=[str(site)]) if d.name}
+    missing = []
+    for key, digest in pins.items():
+        entry = manifest.get(key, {})
+        url, size = entry.get("url"), entry.get("size")
+        name = lock_wheels.filename(key, url, size)
+        package, version = key.split("==")
+        if (normalized(package), version) not in packages:
+            missing.append((url, WHEELS / name, digest, size))
+    say(f"共 {len(pins)} 个依赖，已有 {len(pins) - len(missing)} 个符合版本要求。")
+    for index, (url, path, digest, size) in enumerate(missing, 1):
+        say(f"[{index}/{len(missing)}] 下载或校验 {path.name}（{size / 1e6:.1f} MB）")
+        fetch(url, path, digest, size)
 
 
 def install_packages(lock):
+    WHEELS.mkdir(mode=0o700, parents=True, exist_ok=True)
     create_env()
-    pip("install", "--require-hashes", "--only-binary=:all:", "--timeout", "120",
-        "--retries", "5", "-r", lock)
+    prepare_wheels(lock)
+    pip("install", "--no-index", "--find-links", str(WHEELS), "--require-hashes",
+        "--only-binary=:all:", "-r", lock)
     pip("check")
 
 
@@ -157,7 +184,7 @@ def main():
         if args.mode in ("install", "verify"):
             if args.mode == "install":
                 say("安装仅写入独立目录。初次下载模型和 Python 依赖共约 36 GB，请确认实际磁盘空间充足。")
-                say("下载来源和模型使用条款见 docs/安装与排错.md。按 Ctrl+C 可停止。")
+                say("下载来源和模型使用条款见 docs/安装与排错.md。按 Ctrl+C 可停止，重新运行可续传。")
                 install_packages("requirements.txt")
             else:
                 pip("check")
@@ -166,7 +193,7 @@ def main():
                 # A custom PTM_HOME may itself live under ~/.cache. Only skip
                 # the model downloader's internal cache, not the model tree.
                 paths = [p for p in (HOME / "models").rglob("*") if p.is_file()
-                         and ".cache" not in p.relative_to(HOME).parts]
+                         and ".cache" not in p.relative_to(HOME).parts and not p.name.endswith(".part")]
                 if not paths:
                     raise SystemExit("模型目录为空，安装未完成。")
                 data = {"version": fingerprint(), "files": {str(p.relative_to(HOME)): p.stat().st_size for p in paths}}
@@ -192,5 +219,5 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         sys.exit("已停止。")
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"操作失败。请检查上方输出，修复后可再次运行。\n{error}")

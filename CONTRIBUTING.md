@@ -9,11 +9,13 @@
 在 Ubuntu 24.04 安装好样片依赖后，进入项目目录执行以下命令。默认路径以外的环境请相应替换。
 
 ```bash
-~/.local/share/pet-time-machine/.venv/bin/python -B -m unittest discover -s tests -p 'test_local.py' -v
+~/.local/share/pet-time-machine/.venv/bin/python -B -m unittest discover -s tests -v
 bash tools/local.sh demo --no-browser --port 7861
 ```
 
-第一个命令只用本机回环端口和模拟模型。第二个命令启动 [样片模式](http://127.0.0.1:7861/)。按 Ctrl+C 退出。
+第一个命令离线测试本机服务、依赖清单、下载中断和续传。第二个命令启动 [样片模式](http://127.0.0.1:7861/)。按 Ctrl+C 退出。
+
+更新依赖时，请同步修改 `requirements*.txt` 中的版本与 SHA-256。首个哈希应对应 Ubuntu 24.04 x86-64、CPython 3.12 的首选 wheel。运行 `python3 -B tools/lock_wheels.py` 从 PyPI 刷新 `tools/wheels.json` 后，再用空运行目录验证安装。
 
 - 改动网页时，在 320、390、430 和 1360 像素宽度核对猫狗切换、下载、取消、收藏、刷新和删除。样片模式不应发出任何包含个人图片的请求。
 - 改动 MP4 格式时，确认有声版有一条视频和一条音轨，无声版只有视频，且编码画面、时长、AI 标识和 AIGC 元数据不变。测试历史收藏。

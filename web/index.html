@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fcf8f0">
+<meta name="robots" content="noindex,nofollow">
+<title>宠物时光机 · 本地版</title>
+<meta name="description" content="在自己的电脑上用猫咪或狗狗的照片制作 5 秒 AI 舞蹈短片，可保存配乐版和无声版，也能用宠物时光机生成幼年照。">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="paw.svg">
+<script defer src="export.js"></script>
+<script defer src="silent.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4.5a1 1 0 0 1 1.5-.9l12 7.5a1 1 0 0 1 0 1.8l-12 7.5a1 1 0 0 1-1.5-.9Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="muteIcon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="soundIcon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.7"/><path d="m4 18 4-4 3 3 5-6 5 5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><rect x="5.5" y="3" width="15.5" height="18" rx="3"/><path d="M3 7h4m-4 5h4m-4 5h4M11 8h5"/><path d="M11 12h3"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M5 18H4a5 5 0 0 1-.5-9.7A7.5 7.5 0 0 1 18 7a5.5 5.5 0 0 1 1 11h-1M8 14l4-4 4 4m-4-4v12"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><path d="M3 10A9 9 0 1 1 5 18M3 5v5h5m4-3v5l3 2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 4.5 14c-7-7 2.5-15 7.5-8 5-7 14.5 1 7.5 8Z"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="1" y="3" width="22" height="18" rx="3"/><path d="M5 3v18M19 3v18M1 9h4m-4 6h4m14-6h4m-4 6h4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></symbol>
+<symbol id="cat" viewBox="0 0 24 24"><path d="M3 11 4 3l5 3q3-1 6 0l5-3 1 8a9 8 0 1 1-18 0M8 12v1m8-1v1m-5 2h2l-1 1Z"/></symbol>
+<symbol id="dog" viewBox="0 0 24 24"><path d="M6 12c-6 5-5-5-1-8q2-1 4 1 3-1 6 0 2-2 4-1c4 3 5 13-1 8M7 8c-1 3-3 8 0 11q5 4 10 0c3-3 1-8 0-11M9 12v.7m6-.7v.7m-4 3h2l-1 1Z"/></symbol>
+</defs></svg>
+<header class="bar wrap"><button class="logo plain" id="home"><img src="paw.svg" alt=""><span>遇见你之前<small id="runtime" role="status">连接本机</small></span></button>
+<nav><button id="tips" class="plain" aria-label="照片指南" title="照片指南"><svg><use href="#photo"/></svg><span>照片指南</span></button><button id="album" class="outline"><svg><use href="#book"/></svg>我的相册<span id="total" hidden></span></button></nav></header>
+<div class="wrap" id="connection" hidden role="alert">请用项目中的启动脚本运行本地服务，然后刷新本页。<button id="reconnect" class="outline">重新连接</button></div>
+<main class="wrap">
+<section id="welcome">
+<div class="danceHero">
+  <div class="headline">
+    <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6"/></svg>萌宠舞蹈 · AI 短片</div>
+    <h1>一张照片，<br>让它<span class="accent">跳支舞<svg aria-hidden="true" viewBox="0 0 172 17" preserveAspectRatio="none"><path d="M2 13Q59 -1 168 9Q79 5 36 15"/></svg></span></h1>
+    <p id="heroBlurb">猫咪和狗狗的 5 秒短片，配乐随心选</p>
+  </div>
+  <div class="demoStage">
+    <div class="halo" aria-hidden="true"></div>
+    <svg class="score" aria-hidden="true" viewBox="0 0 450 450">
+      <g class="notes" fill="currentColor" stroke="none">
+        <path transform="translate(34 97) rotate(-16)" d="M0 1q1-3 4-2l33-3q4 0 4 4v34c0 12-20 15-21 6-1-6 7-11 15-10V8L6 11v27c0 12-20 15-21 6-1-6 7-11 15-10Z"/>
+        <path transform="translate(410 255) rotate(16)" d="M0-11q4-3 6 0c2 11 20 8 15 27-3-10-9-8-15-12v25c0 14-25 16-24 4 1-7 10-11 18-9Z"/>
+      </g>
+      <g stroke-width="4" stroke-linecap="round"><path d="m371 76 16-23m-3 36 28-13m-26 27 18 2"/><path d="M31 229q30 2 41-39m-17 9 18-13 7 20" stroke-width="3"/></g>
+      <path d="M6 157q14 0 17-20 2 19 16 20-14 3-16 21-3-19-17-21M384 373q17-3 18-22 2 19 19 22-16 1-19 21-2-20-18-21" fill="#fbb355" stroke="none"/>
+    </svg>
+    <div class="demoFrame">
+      <video id="demo" poster="dance-poster.jpg" preload="none" width="360" height="640" loop muted playsinline webkit-playsinline aria-label="橘猫的 AI 舞蹈样片，5 秒循环"></video>
+      <div class="demoControls">
+        <button id="demoToggle" aria-label="播放样片" aria-controls="demo"><svg aria-hidden="true"><use href="#playIcon"/></svg></button>
+        <button id="demoSound" aria-label="打开声音" aria-controls="demo"><svg aria-hidden="true"><use href="#muteIcon"/></svg></button>
+      </div>
+      <span class="demoFallback" hidden>舞蹈样片封面</span>
+    </div>
+    <div class="original" aria-label="制作这条舞蹈的橘猫原照">
+      <div class="tape"></div><div class="sample-img"></div><span>原照</span>
+    </div>
+  </div>
+  <div class="start">
+    <button class="primary" id="chooseVideo" disabled><svg aria-hidden="true"><use id="videoIcon" href="#up"/></svg><span id="videoLabel">选张照片，让它跳舞</span><svg class="arr" aria-hidden="true"><use href="#arrow"/></svg></button>
+    <div class="hint" id="choiceHint"><span>也可拖入或粘贴照片 <i>·</i> </span>照片仅在本机处理</div>
+  </div>
+</div>
+<div id="examples">
+  <div class="photoPair">
+    <div class="pictures">
+      <div class="polaroid now"><div class="tape"></div><div class="sample-img"></div><div class="caption">现在的它</div></div>
+      <div class="polaroid then"><div class="tape"></div><div class="sample-img"></div><div class="caption">两个月的它</div></div>
+    </div>
+    <div class="switch" id="sampleSwitch" aria-label="切换幼年照样片">
+      <button data-pet="cat" aria-pressed="true"><svg><use href="#cat"/></svg>猫咪</button>
+      <button data-pet="dog" aria-pressed="false"><svg><use href="#dog"/></svg>狗狗</button>
+    </div>
+  </div>
+  <div class="timeIntro">
+    <div class="eyebrow"><svg><use href="#clock"/></svg>宠物时光机</div>
+    <h2>它小时候，会是什么模样？</h2>
+    <p id="photoBlurb">用 AI 想象它 1、2 或 5 个月时的样子。</p>
+  </div>
+  <div class="timeActions">
+    <button class="outline" id="choose" disabled><svg><use href="#photo"/></svg><span id="photoLabel">生成幼年照</span></button>
+    <button class="plain samplelink" id="try" disabled>用这张样片试试 <svg><use href="#arrow"/></svg></button>
+  </div>
+</div>
+</section>
+<section id="form" class="stage" hidden>
+<div class="single"><img id="preview" alt="已选的宠物照片"><button class="outline" id="change"><svg><use href="#photo"/></svg>换一张照片</button></div>
+<div class="options"><button class="plain back">←　返回</button>
+<h2 id="formTitle">先认识一下它</h2>
+<div id="clipInfo" hidden><p><svg><use href="#film"/></svg>5 秒竖屏 MP4 · 配乐版和无声版</p>
+<p class="live-only">选单只猫狗的正脸照或全身照，动作因照片而异。</p></div>
+<form id="settings">
+<fieldset><legend>它是</legend><div class="choices pets">
+<button type="button" data-pet="cat" aria-pressed="true"><svg><use href="#cat"/></svg>猫咪</button>
+<button type="button" data-pet="dog" aria-pressed="false"><svg><use href="#dog"/></svg>狗狗</button>
+</div></fieldset>
+<div id="photoOptions"><label for="name">它的名字 <small>选填，会印在纪念卡上</small></label>
+<input id="name" type="text" maxlength="12" autocomplete="off" placeholder="例如，年糕">
+<fieldset class="live-only"><legend>想回到几个月大？</legend><div class="choices ages">
+<button type="button" data-age="1" aria-pressed="false">1 个月</button>
+<button type="button" data-age="2" aria-pressed="true">2 个月</button>
+<button type="button" data-age="5" aria-pressed="false">5 个月</button></div></fieldset>
+</div>
+<p class="upload-notice" id="uploadNotice"><span class="live-only">只使用你有权使用且不含人物的宠物照片。<button type="button" class="plain privacy">本地隐私说明</button></span><span class="demo-only" id="presetHint"></span><span id="agreeTerms" hidden> 继续即同意<button type="button" class="plain" id="readTerms">视频使用条款</button>。</span></p>
+<button type="submit" id="generate" class="primary" aria-describedby="uploadNotice"><svg><use id="startIcon" href="#clock"/></svg><span id="startLabel">在本机生成幼年照</span></button>
+<p class="hint live-only">首次加载模型可能需要几分钟，请保持本页打开。</p>
+</form></div></section>
+<section id="loading" class="centered" hidden>
+  <div class="spinner"><img id="spinning" alt=""></div>
+  <h2 id="working">时光正在倒转</h2>
+  <p id="msg">正在为它准备一张小时候的照片</p>
+  <p id="elapsed"></p>
+  <button class="outline" id="stop">取消生成</button>
+</section>
+<section id="result" hidden>
+<div class="flex resulttop"><button class="plain back">←　再试一张</button><span class="eyebrow" id="tag"></span></div>
+<h2 id="title"></h2><p class="fine">AI 想象的幼年模样，和它真实的童年可能不同。</p>
+<div class="viewer" id="viewer">
+<div class="pair"><img id="original" alt="现在的它"><b>现在</b></div>
+<div class="pair"><img id="young" alt="AI 生成的幼年照"><b id="agelabel"></b></div>
+<div id="handle" hidden><i>‹　›</i></div>
+<input id="slider" type="range" min="0" max="100" value="50" aria-label="滑动对比两张照片" hidden>
+</div>
+<div class="flex tools"><button class="plain" id="compare">⇆　滑动对比</button><button class="plain" id="retry"><svg><use href="#clock"/></svg><span id="retryLabel">重新生成</span></button></div>
+<div class="resultbtn"><button class="primary" id="card"><svg><use href="#down"/></svg>保存纪念卡</button><button class="outline" id="pic">下载幼年照</button><button class="outline" id="fav"><svg><use href="#heart"/></svg><span>放入相册</span></button></div>
+</section>
+<section id="videoResult" hidden>
+<div class="clipFrame"><video id="clip" controls muted autoplay loop playsinline preload="metadata" aria-label="AI 生成的宠物短片"></video></div>
+<div class="clipActions">
+<button class="plain back">←　返回首页</button>
+<button class="plain" id="againVideo"><span id="againLabel">再做一条</span><svg><use href="#arrow"/></svg></button>
+<h2 id="clipTitle"></h2>
+<p id="clipDesc">AI 生成 · 5 秒 · 竖屏 MP4</p>
+<div id="clipVersions" role="group" aria-label="选择预览、下载和分享的版本" hidden>
+<button id="withMusic" aria-pressed="true" aria-controls="clip"><svg aria-hidden="true"><use href="#soundIcon"/></svg>配乐版</button>
+<button id="withoutMusic" aria-pressed="false" aria-controls="clip"><svg aria-hidden="true"><use href="#muteIcon"/></svg>无声版</button>
+</div>
+<div class="resultbtn" id="clipButtons">
+<a class="primary" id="downloadVideo" download><svg aria-hidden="true"><use href="#down"/></svg><span>下载 MP4</span></a>
+<button class="outline" id="shareVideo" hidden>分享 / 保存</button>
+<button class="outline" id="videoFav"><svg><use href="#heart"/></svg><span>放入相册</span></button>
+</div>
+<p class="fine" id="videoHint"></p>
+</div>
+</section>
+<section id="library" hidden><button class="plain back">←　返回</button><h2>我的相册</h2><p class="fine">仅保存在此浏览器中。清除网站数据后，相册也会清空。</p><div class="grid" id="grid"></div><p id="empty" hidden>还没有收藏的照片或短片。生成后点「放入相册」，就可以在这里重温。</p></section>
+</main>
+<footer class="wrap"><span><svg><use href="#lock"/></svg><button class="plain privacy">本地隐私与使用说明</button></span><span>宠物时光机 &nbsp; / &nbsp; 本地版</span></footer>
+<dialog id="guide"><button class="outline close" aria-label="关闭">×</button><h2>选张它的好照片</h2><div class="guidepics"><div class="sample-img"></div><div class="sample-img"></div></div><ul><li>只拍一只猫咪或狗狗。幼年照建议脸和耳朵完整入镜，舞蹈短片可用正脸照或全身照。</li><li>柔和的自然光、清晰的眼睛和毛色更容易保留它的特征。</li><li>避免遮挡、重度滤镜、拼图和包含人物的照片。</li></ul><p class="fine">支持 JPG、PNG、WebP 和当前浏览器可读取的 HEIC，单张不超过 15 MB。</p><button class="primary close">知道了</button></dialog>
+<dialog id="privacy"><button class="outline close" aria-label="关闭">×</button><h2>照片留在这台电脑上</h2>
+<p>宠物时光机本地版通过浏览器与本机服务配合工作。请保留启动窗口，使用完毕后可按 Ctrl+C 关闭服务。</p>
+<ul>
+<li>样片模式只读取内置的猫狗作品，方便预览和体验保存流程。安装模型后，运行「启动宠物时光机.bat」即可使用自己的照片。</li>
+<li>本机生成时，浏览器会先缩小照片并去除文件名、定位等信息。点击生成后，压缩图只交给本机服务处理。名字仅用于纪念卡和本地相册。</li>
+<li>请只选择你有权使用的单只宠物照片，避开人物、证件和其他隐私信息。AI 想象的外貌、动作可能和真实情况有差异。</li>
+<li>相册保存在当前浏览器。清空站点数据可能导致收藏丢失，重要作品请下载保存。分享功能会把所选文件交给你选定的应用。</li>
+</ul>
+<button class="primary close">知道了</button></dialog>
+<dialog id="terms">
+<h2>视频使用条款</h2>
+<p>萌宠舞蹈使用 LTX-Video 生成。请遵守 <a href="LTX-Video-Open-Weights-License-0.X.txt" target="_blank" rel="noopener noreferrer">LTXV Open Weights 0.X 许可</a>，包括第 4 节及附件 A。</p>
+<ul>
+<li>只选用你有权使用的猫狗照片，避免人物、个人信息或侵犯他人权益的内容。</li>
+<li>不得用于违法、伤害、歧视、骚扰、欺诈或误导他人，不得借助短片冒充真实事件。</li>
+<li>分享时请保留 AI 生成标识，明确作品由 AI 生成。</li>
+</ul>
+<button type="button" class="primary close">知道了</button>
+</dialog>
+<dialog id="phone"><h2>长按图片保存</h2><p class="fine">也可以使用下方按钮下载到本机。</p><img id="saveimage" alt="长按可保存的照片"><div class="resultbtn"><button id="direct" class="primary">下载图片</button><button class="outline close">完成</button></div></dialog>
+<dialog id="confirm"><h2>要从相册移除吗？</h2><p>已经下载的照片和短片不会受影响。</p><div class="resultbtn"><button class="outline close">取消</button><button id="remove" class="primary">移除</button></div></dialog>
+<div id="drop" hidden>松开鼠标，放入照片</div>
+<div id="toast" role="status" hidden></div>
+<input type="file" hidden disabled id="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif">
+</body></html>

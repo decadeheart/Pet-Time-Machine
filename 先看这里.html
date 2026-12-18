@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>第一次打开宠物时光机</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffbf5;color:#442f24;font:17px/1.8 system-ui,"Microsoft YaHei",sans-serif}main{max-width:960px;margin:auto;padding:30px 25px 60px}
+header{padding:0 0 18px;display:flex;align-items:center;justify-content:space-between;color:#774631;font-weight:700}header img{width:2.1em;vertical-align:middle;margin-right:10px}
+span{font-size:14px;font-weight:400}h1,h2{line-height:1.35}h1{font-size:clamp(32px,4vw,52px);margin-top:.6em}h2{margin-top:2em;font-size:26px;border-top:1px solid #ebdccc;padding-top:24px}
+.hero{display:flex;align-items:center;gap:40px;margin:18px 0}.hero img{width:43%;border-radius:16px}.tag{font-size:14px;background:#ffe1cd;color:#923b18;padding:6px 12px;border-radius:40px}
+b{color:#9e3e1c}a{color:#984022;text-underline-offset:4px}li{padding:5px}li::marker{color:#cb502b;font-weight:bold}code{background:#f6ebdf;border-radius:7px;padding:3px 7px;user-select:all;font-size:16px;overflow-wrap:anywhere}
+.shot{width:100%;border:1px solid #ead9c7;border-radius:16px}summary{cursor:pointer;color:#884124}details{margin:20px 0}p{margin:.8em 0}
+@media(max-width:670px){.hero{display:block}.hero img{width:100%}header span{display:none}}
+</style></head><body><main>
+<header><div><img src="web/paw.svg" alt="">遇见你之前 · 宠物时光机</div><span>Windows 本地版　/　v0.1.0</span></header>
+<div class="hero"><div><b class="tag">从这里开始</b><h1>一张照片，<br>让它跳支舞。</h1><p>还可以看看 AI 想象中，它 1、2、5 个月时是什么样子。右侧是项目的猫狗样片。</p><p>这是离线阅读的图解说明。请在解压后的文件夹里双击相应脚本。</p></div>
+<img src="docs/images/dance.gif" alt="AI 生成的橘猫和金毛舞蹈"></div>
+<h2>先把运行环境准备好</h2>
+<p>两种模式都要用 64 位 x86 Windows、WSL 2 和 Ubuntu 24.04。完整解压 ZIP，双击 <b>环境检查.bat</b>。已装好的电脑可直接往下看。</p>
+<details open><summary>第一次用 WSL</summary><p>在开始菜单找到 PowerShell，以管理员身份打开，执行 <code>wsl --install -d Ubuntu-24.04</code>，按提示重启并打开 Ubuntu 设置用户名和密码。平时运行项目请用普通用户。</p><p>用 <code>wsl --list --verbose</code> 检查 Ubuntu-24.04 的版本列为 2。详情见 <a href="https://learn.microsoft.com/zh-cn/windows/wsl/install" target="_blank" rel="noopener noreferrer">微软官方安装说明</a>。</p></details>
+<h2>我想先看预制效果</h2>
+<p>双击 <b>样片体验.bat</b>。首次启动需联网安装小型依赖，无需独显。页面左上角会写「样片模式」，可以切换猫和狗、预览及下载。这种模式只展示预制样片，不会使用你的照片。</p>
+<h2>我想用自己的照片生成</h2>
+<ol>
+<li>请确认使用支持原生 BF16 的 NVIDIA 显卡、兼容 CUDA 13 的驱动。建议 WSL 所在磁盘预留 60 GiB，Linux 可用内存与交换空间合计至少 26 GiB。</li>
+<li>阅读 <a href="THIRD_PARTY.md">模型与素材说明</a> 和 <a href="web/LTX-Video-Open-Weights-License-0.X.txt">视频模型许可</a>，然后双击 <b>一键安装.bat</b>。首次依赖与模型合计约 36 GB，看到「安装完成」再关闭窗口。中断后可以重跑。</li>
+<li>如果仍开着样片终端，先在里面按 Ctrl+C 退出。双击 <b>启动宠物时光机.bat</b>。浏览器没打开时手动访问 <a href="http://127.0.0.1:7860/">本机页面</a>。确认左上角显示「本机生成」。</li>
+<li>选择画面清晰的单只猫或狗，确认类型，点击生成。舞蹈短片支持配乐和无声两种下载方式。制作幼年照请在首页向下滚动。</li>
+</ol>
+<img class="shot" src="docs/images/full-chooseVideo.png" loading="lazy" alt="确认选图和类型后点击在本机生成短片">
+<p>喜欢的作品请下载。本地相册按浏览器和端口保存。关掉终端后要重新运行启动脚本。请保留 AI 生成标识，勿把生成结果当作真实影像。</p>
+<h2>遇到问题</h2>
+<p>双击 <b>完整校验.bat</b> 检查已安装的环境。参考 <a href="docs/安装与排错.md">安装与排错</a> 和 <a href="docs/第一条作品.md">第一条作品</a>。如果系统询问如何打开 .md 文件，可选择记事本。提问时请隐去私人照片、用户名和本机路径。</p>
+</main></body></html>

@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.sh text eol=lf
+*.js text eol=lf
+*.py text eol=lf
+*.jpg binary
+*.png binary
+*.mp4 binary
+*.gif binary
+web/LTX-Video-Open-Weights-License-0.X.txt -text

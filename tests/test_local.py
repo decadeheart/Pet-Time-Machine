@@ -154,6 +154,45 @@ class LocalTests(unittest.TestCase):
         self.server.service_actions()
         self.post("result", key=key, expected=404)
 
+    def test_duration_validation(self):
+        self.start(demo=False)
+        for value in ("", "0", "-2", "5.5", "301", "1e2", "9999999"):
+            with self.subTest(value=value):
+                self.post("create", video=True, headers={"X-Duration": value}, body=jpeg(), expected=400)
+        self.post("create", headers={"X-Duration": "20"}, body=jpeg(), expected=400)
+        self.assertFalse(self.server.jobs)
+
+    def test_demo_keeps_fixed_duration(self):
+        self.start()
+        self.post("create", video=True, headers={"X-Duration": "20"}, expected=400)
+        self.assertFalse(self.server.jobs)
+
+    def test_video_duration_progress_and_legacy_default(self):
+        self.start(demo=False)
+        started, release = Event(), Event()
+
+        def block(*args, seconds, progress, **kwargs):
+            progress(seconds * 15)
+            started.set()
+            release.wait(3)
+            return b"sample"
+
+        with patch.object(self.server.engine, "render", side_effect=block) as render:
+            key = self.create(video=True, body=jpeg(), headers={"X-Duration": "37"})
+            try:
+                self.assertTrue(started.wait(2))
+                state = json.loads(self.post("result", video=True, key=key, expected=202)[1])
+                self.assertEqual((state["completed"], state["total"]), (555, 1110))
+            finally:
+                release.set()
+            self.finish(key)
+            self.assertEqual(self.post("result", video=True, key=key)[0]["X-Duration"], "37")
+            for requested in (None, 1, 300):
+                headers = {} if requested is None else {"X-Duration": str(requested)}
+                key = self.create(video=True, body=jpeg(), headers=headers)
+                self.finish(key)
+                self.assertEqual(render.call_args.kwargs["seconds"], requested or 5)
+
     def test_invalid_jpeg_and_metadata(self):
         self.start(demo=False)
         self.assertEqual(decode_photo(jpeg()).info, {})

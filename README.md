@@ -1,16 +1,16 @@
 # 宠物时光机 · Pet Time Machine
 
-**[在线试用宠物时光机](https://www.ai4network.xyz/pet/)** · **[下载 Windows 本地版](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.2/Pet-Time-Machine-v0.1.2.zip)** · **[我的 Vibe Coding 作品集](https://decadeheart.github.io/vibe/)**
+**[在线试用宠物时光机](https://www.ai4network.xyz/pet/)** · **[下载 Windows 本地版](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.3/Pet-Time-Machine-v0.1.3.zip)** · **[我的 Vibe Coding 作品集](https://decadeheart.github.io/vibe/)**
 
 ![宠物时光机，一张照片让它跳支舞](docs/images/banner.jpg)
 
-用一张猫咪或狗狗的照片，做一段 **5 秒舞蹈短片**，或看看 AI 想象中它 **1、2、5 个月**时的样子。本地版在自己的电脑上运行，无需登录、API 密钥或按次付费。模型装好后可以离线使用。
+用一张猫咪或狗狗的照片，做一段 **1–300 秒的舞蹈视频**，或看看 AI 想象中它 **1、2、5 个月**时的样子。本机完整版可以自定义时长，样片和在线试用仍为 5 秒。本地版无需登录、API 密钥或按次付费，装好模型后可离线使用。
 
 [中文安装与排错](docs/安装与排错.md) · [图解第一条作品](docs/第一条作品.md) · [版本记录](CHANGELOG.md) · [代码与模型许可](THIRD_PARTY.md)
 
 <p align="center"><img src="docs/images/dance.gif" width="548" alt="橘猫和金毛的 AI 舞蹈动图，原视频长五秒"></p>
 
-图中两只动物是项目的 AI 示例。动图压缩了帧率，实际导出为 540 × 960、30 帧/秒的 MP4。点「配乐版」试听，选「无声版」可得到没有音轨的同一段画面，方便自己剪辑。两份都能保存，只做一次推理。
+图中两只动物是项目的 AI 示例。动图压缩了帧率，实际导出为 540 × 960、30 帧/秒的 MP4。点「配乐版」试听，选「无声版」可得到没有音轨的同一段画面，方便自己剪辑。两份都能下载，切换配乐无需重新生成。
 
 ## 选一种用法
 
@@ -22,18 +22,22 @@
 
 本地版不会在电脑配置不够时切换到在线生成。使用自己的显卡仍有硬件、电力和首次下载成本。
 
+## 自定义舞蹈时长
+
+在 **v0.1.3 开源预览版** 中，选好照片后可点选 5、10、15 或 30 秒，也可以在「短片时长」里输入 1–300 的整数。默认 5 秒。选 1–3 秒只跳舞，选 4 秒及以上会在结尾靠近镜头。
+
+建议先试 5 秒，满意后点「用原照改时长」再做长版。长视频逐段生成、衔接动作并分段编码，需要更多时间和计算资源，可能出现镜头切换、动作重复或毛色变化。各个时长都支持配乐版、无声版和相册收藏。
+
 ## Windows 快速开始
 
-**v0.1.2 预览版** 修复了猫咪近照中的一种毛色误判。如果猫咪有蓝眼睛和白鼻梁，新版能减少舞蹈短片中白毛发暗、眼睛过蓝的情况。已有视频保持原样，需用原照重新生成才能看到变化。
-
-- **已装好完整版**　把 [v0.1.2 ZIP](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.2/Pet-Time-Machine-v0.1.2.zip) 解压到新文件夹，在旧版终端按 Ctrl+C 停止服务。沿用原来的 Ubuntu 用户和运行目录，直接双击新文件夹里的 **启动宠物时光机.bat**，无需重新下载模型。
+- **已装好完整版**　把 [v0.1.3 ZIP](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.3/Pet-Time-Machine-v0.1.3.zip) 解压到新文件夹，在旧版终端按 Ctrl+C 停止服务。沿用原来的 Ubuntu 用户和运行目录，直接双击新文件夹里的 **启动宠物时光机.bat**，无需下载新模型。
 - **旧版安装中断**　解压新版后双击 **一键安装.bat**，复用已安装的匹配依赖和校验通过的模型。[查看恢复说明](docs/安装与排错.md#旧版安装失败怎么办)
 
 ### 首次安装
 
 本地版面向 **Windows x86-64 + WSL 2 + Ubuntu 24.04**，完整版需要支持原生 BF16 的 NVIDIA 显卡、兼容 CUDA 13 的 Windows 驱动。开发机用的是 RTX 4080 SUPER 16 GB。其他显卡的速度与可用性需实测。
 
-1. 下载 [v0.1.2 预览版 ZIP](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.2/Pet-Time-Machine-v0.1.2.zip)，完整解压到本机文件夹，双击 `先看这里.html` 可阅读离线图解。不要直接在压缩包中运行。
+1. 下载 [v0.1.3 预览版 ZIP](https://github.com/decadeheart/Pet-Time-Machine/releases/download/v0.1.3/Pet-Time-Machine-v0.1.3.zip)，完整解压到本机文件夹，双击 `先看这里.html` 可阅读离线图解。不要直接在压缩包中运行。
 2. 如果没有 WSL，请先按 [安装指南](docs/安装与排错.md) 安装 Ubuntu 24.04，完成首次用户设置。
 3. 双击 **环境检查.bat**。首次完整下载约 36 GB，建议给 WSL 所在的 Windows 磁盘预留 60 GiB。建议 Ubuntu 可用内存与交换空间合计至少 26 GiB。
 4. 阅读 [模型许可和来源](THIRD_PARTY.md)，双击 **一键安装.bat**。首次安装需要访问 PyPI、Hugging Face 和 PyTorch。断网时会自动重试，若安装已退出，恢复网络后再运行同一脚本即可尝试续传依赖和大模型。

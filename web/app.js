@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)
 const hide=(id,yes=true)=>$(id).hidden=yes,txt=(id,v)=>$(id).textContent=v;
 const icons={cat:'猫咪',dog:'狗狗'};
 let page='welcome',pet='cat',sample='cat',months=2,source='',current=null,prior='welcome',savedId='',toastTimer,task=null,job=null,readId=0;
-let videoMode=false,pickingVideo=false,clipSession=null;
+let videoMode=false,pickingVideo=false,clipSession=null,readingPhoto=false;
 let demoMode=null;
 
 async function status(){
@@ -24,6 +24,8 @@ async function connect(){
   document.body.dataset.mode=demoMode?'demo':'local';
   txt('runtime',demoMode?'样片模式':'本机生成');
   if(demoMode){
+   txt('heroBlurb','猫咪和狗狗的 5 秒舞蹈样片');
+   txt('clipFormat','5 秒竖屏 MP4 · 配乐版和无声版');
    txt('videoLabel','体验猫狗舞蹈');
    $('videoIcon').setAttribute('href','#film');
    txt('choiceHint','只展示预制样片，不会生成新作品');
@@ -42,14 +44,37 @@ async function connect(){
  }
 }
 $('reconnect').onclick=()=>location.reload();
+function durationValue(value){
+ const seconds=Number(value);
+ return /^\d{1,3}$/.test(value)&&seconds>=1&&seconds<=300?seconds:null
+}
+function updateDuration(){
+ const input=$('duration'),seconds=input.disabled?5:durationValue(input.value);
+ $('generate').disabled=readingPhoto||!seconds;
+ if(input.disabled)return;
+ input.setAttribute('aria-invalid',String(!seconds));
+ mark('#durationOptions button','duration',seconds);
+ txt('durationHint',!seconds?'请输入 1 到 300 之间的整数秒数。':
+  seconds>=30?'长片需要更多时间和内存，建议先用 5 秒试试。':
+  '可直接输入秒数。时长越长，生成越慢。');
+ txt('startLabel',seconds?'生成 '+seconds+' 秒舞蹈短片':'在本机生成短片')
+}
+$('duration').oninput=updateDuration;
+$('duration').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+for(const button of all('#durationOptions button'))button.onclick=()=>{
+ $('duration').value=button.dataset.duration;updateDuration()
+};
 function setMode(video){
  videoMode=video;
  hide('photoOptions',video);hide('clipInfo',!video);hide('agreeTerms',!video);
+ $('duration').disabled=!video||demoMode!==false;
+ hide('durationOptions',$('duration').disabled);
  txt('formTitle',video?'萌宠舞蹈':demoMode?'幼年照样片':'先认识一下它');
  txt('presetHint',video?'仅展示预制舞蹈样片。':'预制样片展示两个月大的模样。名字会印在纪念卡上。');
  txt('startLabel',demoMode?(video?'查看舞蹈样片':'查看幼年照样片'):(video?'在本机生成短片':'在本机生成幼年照'));
  $('startIcon').setAttribute('href',video?'#film':'#clock');
- txt('working',demoMode?'正在读取内置样片':video?'正在制作萌宠短片':'时光正在倒转')
+ txt('working',demoMode?'正在读取内置样片':video?'正在制作萌宠短片':'时光正在倒转');
+ updateDuration()
 }
 function flash(s){txt('toast',s);hide('toast',false);clearTimeout(toastTimer);toastTimer=setTimeout(()=>hide('toast'),5000)}
 function show(p){
@@ -74,7 +99,7 @@ $('readTerms').onclick=()=>$('terms').showModal();
 for(const modal of all('dialog'))modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 function home(){
  if(task){if(!confirm('要取消当前生成吗？'))return;task.abort();return}
- ++readId;source='';current=null;clearVideo();setMode(false);$('name').value='';selectMonth(2);
+ ++readId;readingPhoto=false;source='';current=null;clearVideo();$('duration').value=5;setMode(false);$('name').value='';selectMonth(2);
  for(const id of ['original','young','preview','spinning'])$(id).removeAttribute('src');
  $('grid').replaceChildren();show('welcome')
 }
@@ -87,7 +112,7 @@ async function pick(file,kind,video=page==='welcome'||(page==='form'&&videoMode)
  if(file&&demoMode)return flash('样片模式不读取个人照片。要用自己的照片，请启动本机生成版。');
  if(file&&(file.size<=0||file.size>15*1024*1024||!(/^(image\/(jpeg|png|webp|heif|heic))$/i.test(file.type)||(!file.type&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))))return flash('请选用 15 MB 以内的 JPG、PNG、WebP 或 HEIC 照片。');
  const seq=++readId,fromSample=!file;
- $('generate').disabled=true;
+ readingPhoto=true;$('generate').disabled=true;
  const url=file?URL.createObjectURL(file):kind+'.jpg';
  try{
   const im=await load(url);
@@ -105,7 +130,7 @@ async function pick(file,kind,video=page==='welcome'||(page==='form'&&videoMode)
   $('preview').src=source;current=null;
   show('form')
  }catch(e){flash(e.message)}finally{
-  if(seq===readId)$('generate').disabled=false;
+  if(seq===readId){readingPhoto=false;updateDuration()}
   if(file)URL.revokeObjectURL(url)
  }
 }
@@ -149,18 +174,23 @@ function pausePoll(ms,signal){
  })
 }
 async function create(){
- if(task||!source||demoMode===null)return;
+ if(task||readingPhoto||!source||demoMode===null)return;
+ const custom=videoMode&&!demoMode;
+ const duration=custom?durationValue($('duration').value):5;
+ if(!duration){updateDuration();$('duration').focus();return}
  task=new AbortController();
  const {signal}=task,start=Date.now();
  const name=$('name').value.trim();
  let timer,timedOut=false;
- function limit(){
+ function limit(ms=20000){
   clearTimeout(timer);
-  timer=setTimeout(()=>{timedOut=true;task.abort()},20000)
+  timer=setTimeout(()=>{timedOut=true;task.abort()},ms)
  }
  $('album').disabled=true;
+ hide('clipProgress');$('clipProgress').value=0;
+ if(custom)txt('working','正在制作 '+duration+' 秒短片');
  $('spinning').src=source;show('loading');txt('msg','正在确认本机服务状态…');
- const elapsed=()=>txt('elapsed',Math.floor((Date.now()-start)/1000)+' 秒');
+ const elapsed=()=>txt('elapsed','已用时 '+Math.floor((Date.now()-start)/1000)+' 秒');
  elapsed();const clock=setInterval(elapsed,1000);
  try{
   const ready=await status();
@@ -170,6 +200,7 @@ async function create(){
   if(!ready.online)throw Error('本机服务暂时不可用，请检查启动窗口。');
   // A demo request carries only the sample choice, never a file.
   const headers={'X-Pet':pet,'X-Month':String(months)};
+  if(custom)headers['X-Duration']=String(duration);
   if(!demoMode)headers['Content-Type']='image/jpeg';
   limit();
   const accepted=await valid(await call('create','',signal,demoMode?null:bytes(source),headers));
@@ -184,18 +215,29 @@ async function create(){
    limit();
    const response=await valid(await call('result',job,signal));
    if(response.status===202){
+    const progress=custom?await response.json().catch(()=>null):null;
     clearTimeout(timer);
-    if(!demoMode&&Date.now()-start>5000)txt('msg','正在本机运行，耗时取决于显卡性能。');
+    if(progress?.total>0&&progress.completed>0){
+     const percent=Math.min(100,Math.floor(100*progress.completed/progress.total));
+     $('clipProgress').value=percent;hide('clipProgress',false);
+     txt('msg',percent===100?'正在封装视频…':'已生成 '+percent+'%，请保持页面打开。')
+    }else if(!demoMode&&Date.now()-start>5000)txt('msg','正在本机运行，耗时取决于显卡性能。');
     continue
    }
    if(!response.headers.get('content-type')?.startsWith(videoMode?'video/mp4':'image/png'))
     throw Error('没有收到完整作品，请检查本机服务。');
+   if(custom){
+    // The polling timeout applies to each status request, not the full render.
+    limit(Math.max(20000,duration*1000));
+    txt('msg','正在读取本机生成的短片…')
+   }
    const blob=await response.blob();
    clearTimeout(timer);
    if(!blob.size)throw Error('收到的作品为空，请重试。');
    const item={id:uid(),source,name,pet,months,created:Date.now()};
    if(videoMode){
-    item.video=blob;item.videoKind='dance'
+    item.video=blob;item.videoKind='dance';
+    item.duration=durationValue(response.headers.get('X-Duration'))||duration
    }else{
     item.photo=await dataURL(blob);await load(item.photo)
    }
@@ -252,9 +294,12 @@ function setVideoShare(blob,filename){
 }
 async function displayVideo(item){
  const dance=item.videoKind==='dance',title=dance?'萌宠舞蹈':'萌宠大头照';
+ const duration=durationValue(item.duration)||5;
+ const label='AI 生成 · '+duration+' 秒 · ';
  const clip=$('clip'),download=$('downloadVideo');
  const session=clipSession={urls:[]};
- txt('clipTitle',title);txt('clipDesc','AI 生成 · 5 秒 · 竖屏 MP4');txt('videoHint','');
+ txt('clipTitle',title);txt('clipDesc',label+'竖屏 MP4');txt('videoHint','');
+ hide('editDuration',demoMode||!item.source);
  hide('clipVersions');hide('clipButtons');show('videoResult');
  // Keep one original in the album. Both versions are prepared locally so a
  // share or download tap can use the selected file within the same gesture.
@@ -267,11 +312,11 @@ async function displayVideo(item){
   item.noMusic=quiet;
   $('withMusic').setAttribute('aria-pressed',String(!quiet));
   $('withoutMusic').setAttribute('aria-pressed',String(quiet));
-  txt('clipDesc',!dance?'AI 生成 · 5 秒 · 竖屏无声 MP4':
-   !silent?'AI 生成 · 5 秒 · 仅可保存原版':
-   quiet?'AI 生成 · 5 秒 · 无音轨，可自行配乐':
-   preview?'AI 生成 · 5 秒 · 原创配乐':'AI 生成 · 5 秒 · 点「配乐版」试听');
-  download.download=title+(version?'-'+version:'')+'-AI生成.mp4';
+  txt('clipDesc',label+(!dance?'竖屏无声 MP4':
+   !silent?'仅可保存原版':
+   quiet?'无音轨，可自行配乐':
+   preview?'原创配乐':'点「配乐版」试听'));
+  download.download=title+(duration===5?'':'-'+duration+'秒')+(version?'-'+version:'')+'-AI生成.mp4';
   download.href=session.urls[index];
   download.querySelector('span').textContent='下载'+version+' MP4';
   setVideoShare(files[index],download.download);
@@ -292,6 +337,7 @@ function setFavorite(saved){
  button.disabled=saved;button.querySelector('span').textContent=saved?'已收藏':'放入相册'
 }
 function display(item,saved=false){
+ if(item.video)$('duration').value=durationValue(item.duration)||5;
  clearVideo();setMode(!!item.video);
  current=item;source=item.source;selectPet(item.pet);selectMonth(item.months);$('name').value=item.name;$('preview').src=item.source;
  setFavorite(saved);
@@ -302,6 +348,9 @@ function display(item,saved=false){
  slide(false);show('result')
 }
 $('retry').onclick=()=>show('form');
+$('editDuration').onclick=()=>{
+ clearVideo();show('form');$('duration').focus();$('duration').select()
+};
 const request=dbreq=>new Promise((ok,no)=>{dbreq.onsuccess=()=>ok(dbreq.result);dbreq.onerror=()=>no(dbreq.error)});
 async function dbCall(method,arg){
  const o=indexedDB.open(demoMode?'pet-time-machine-samples':'pet-time-machine-local',1);o.onupgradeneeded=()=>o.result.createObjectStore('memories',{keyPath:'id'});
@@ -323,13 +372,13 @@ async function library(){
    const wrap=document.createElement('article'),button=document.createElement('button'),img=new Image(),row=document.createElement('div'),remove=document.createElement('button'),name=document.createElement('span');
    if(item.video)button.className='clipThumb';
    wrap.className='saved';img.src=item.video?item.source:item.photo;img.alt=(item.name||icons[item.pet])+(item.video?'的 AI 短片':'的纪念照');img.loading='lazy';button.append(img);button.onclick=()=>display(item,true);
-   row.className='flex';name.textContent=(item.name||icons[item.pet])+' · '+(item.video?'AI 短片':item.months+' 个月');remove.textContent='移除';remove.onclick=()=>{savedId=item.id;$('confirm').showModal()};
+   row.className='flex';name.textContent=(item.name||icons[item.pet])+' · '+(item.video?(durationValue(item.duration)||5)+' 秒短片':item.months+' 个月');remove.textContent='移除';remove.onclick=()=>{savedId=item.id;$('confirm').showModal()};
    row.append(name,remove);wrap.append(button,row);$('grid').append(wrap)
   }
   show('library')
  }catch{flash('当前浏览器无法使用本地相册，请直接下载。')}
 }
-$('album').onclick=()=>{if(page!=='library'&&!task&&demoMode!==null){++readId;$('generate').disabled=false;prior=page;library()}};
+$('album').onclick=()=>{if(page!=='library'&&!task&&demoMode!==null){++readId;readingPhoto=false;updateDuration();prior=page;library()}};
 $('remove').onclick=async()=>{try{await dbCall('delete',savedId);if(savedId===current?.id)setFavorite(false);$('confirm').close();count();await library()}catch{flash('移除失败，请稍后重试。')}};
 function paint(ctx,photo,x,y,d){
  const side=Math.min(photo.width,photo.height);

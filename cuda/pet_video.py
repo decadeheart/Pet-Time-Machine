@@ -7,6 +7,7 @@ import cv2
 
 from .video_prompts import MODELS, MODEL, CACHE, PROMPTS
 from .video_export import encode_clip
+from .video_timeline import DEFAULT_SECONDS, FPS as OUTPUT_FPS, frame_count
 from .klein import available_gib,stage_block,restore_after_forward
 import numpy as np
 from PIL import Image, ImageOps
@@ -23,7 +24,6 @@ SIGMAS=(1., .9937, .9875, .9812, .975, .9094, .725, .4219, 0.)
 DT=torch.bfloat16
 GiB=1024**3
 CONDITIONING_FPS=20
-OUTPUT_FPS=30
 LATENT_FRAMES=13  # (13-1)*8+1 = 97 frames
 
 def components(state):
@@ -161,7 +161,8 @@ class VideoEngine:
                 del v,rgb
 
     @torch.inference_mode()
-    def render(self,im,pet,checkpoint,seed=None):
+    def render(self,im,pet,checkpoint,seed=None,*,seconds=DEFAULT_SECONDS,progress=None):
+        frame_count(seconds)
         start=perf_counter()
         checkpoint()
         self.compact=available_gib()<8
@@ -170,16 +171,18 @@ class VideoEngine:
         target,variant=self.coat.sample(im,pet,eyes=True)
         style='blue' if variant.startswith('blue') else pet
         beats=seed if seed is not None else 3005
-        motion=decode=0.
+        motion=decode=colour=0.
+        profile=last=None
         try:
             pose=prepare_image(self.dancer.pose(im,variant,checkpoint))
             ready=perf_counter()
-            def take(key,noise,length):
+
+            def take(reference,key,noise,length):
                 nonlocal motion,decode
                 checkpoint()
                 tick=perf_counter()
                 gen=torch.Generator(device='cuda').manual_seed(noise)
-                z=self.motion(pose,key,gen,checkpoint)
+                z=self.motion(reference,key,gen,checkpoint)
                 inferred=perf_counter()
                 motion+=inferred-tick
                 # Keep only the approach. The rest of the second take is a hold.
@@ -188,22 +191,42 @@ class VideoEngine:
                 if len(frames)!=(length-1)*8+1:raise ValueError('Wrong frame count')
                 decode+=perf_counter()-inferred
                 return frames
-            main=take(style,beats,13)
-            # One bounded extra take only for a clear stall, never when a
-            # slow GPU has already consumed the ordinary rendering budget.
-            if dance_activity(main)<8 and perf_counter()-start<25:
-                alternate=take(style,1924,13)
-                if dance_activity(alternate)>dance_activity(main):main=alternate
-            takes=[main,take(style+'-tap',421,9)]
+
+            def render_shot(shot):
+                nonlocal colour,profile,last
+                if shot.close:
+                    # Skip the lead-in and keep only the approach.
+                    frames=take(pose,style+'-tap',421,9)[8:8+shot.length]
+                else:
+                    # Distinct noise for each window. Condition a continuation
+                    # on the preceding ungraded frame to avoid double tinting.
+                    reference=last if shot.follow else pose
+                    noise=(beats+shot.start*1009)%(2**63)
+                    frames=take(reference,style,noise,LATENT_FRAMES)
+                    if shot.start==0 and dance_activity(frames)<8 and perf_counter()-start<25:
+                        alternate=take(pose,style,1924,LATENT_FRAMES)
+                        if dance_activity(alternate)>dance_activity(frames):frames=alternate
+                        del alternate
+                    if shot.start==0:
+                        stamp=perf_counter()
+                        profile=self.coat.profile(target,pet,frames,checkpoint,blue_eyes=(style=='blue'))
+                        colour+=perf_counter()-stamp
+                    # The first frame of a continuation is its input image.
+                    offset=int(shot.follow)
+                    frames=frames[offset:offset+shot.length]
+                    last=Image.fromarray(frames[-1]) if not shot.follow else None
+                stamp=perf_counter()
+                self.coat.apply(profile,frames,checkpoint)
+                colour+=perf_counter()-stamp
+                return frames
+
+            data=encode_clip(seconds,render_shot,checkpoint,progress)
         finally:
             self.release()
-        decoded=perf_counter()
+        encoded=perf_counter()
         stats={'pose_s':round(ready-start,2),'motion_s':round(motion,2),'decode_s':round(decode,2),
                'peak_GiB':round(torch.cuda.max_memory_allocated()/GiB,2),
                'reserved_GiB':round(torch.cuda.max_memory_reserved()/GiB,2)}
-        self.coat.match(target,pet,takes,checkpoint,blue_eyes=(style=='blue'))
-        corrected=perf_counter()
-        stats['colour_s']=round(corrected-decoded,2)
-        data=encode_clip(takes[0],OUTPUT_FPS,checkpoint,takes[1])
-        stats['encode_s']=round(perf_counter()-corrected,2)
+        stats['colour_s']=round(colour,2)
+        stats['encode_s']=round(encoded-ready-motion-decode-colour,2)
         return data,stats

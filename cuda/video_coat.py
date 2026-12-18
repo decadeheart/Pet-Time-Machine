@@ -49,23 +49,28 @@ class Coat:
         lab=cv2.cvtColor(rgb,cv2.COLOR_RGB2LAB)
         return lab[mask!=0],variant
 
-    def match(self,target,pet,takes,check,*,blue_eyes=False):
+    def profile(self,target,pet,first,check,*,blue_eyes=False):
+        """Measure once so later shots use the same mapping without buffering them."""
         check()
-        if target is None:return False
+        if target is None:return None
         samples=[]
         for i in (4,31,61,88):
             check()
-            group,_=self.sample(Image.fromarray(takes[0][i]),pet)
+            group,_=self.sample(Image.fromarray(first[i]),pet)
             if group is not None:samples.append(group)
-        if len(samples)<2:return False
+        if len(samples)<2:return None
         lut=colour_lut(np.concatenate(samples),target)
         iris=iris_reference(target) if blue_eyes else None
-        for take in takes:
-            for i,frame in enumerate(take):
-                if i%8==0:check()
-                take[i]=correct(frame,lut)
-                if iris is not None:balance_blue(take[i],iris)
-        return True
+        return lut,iris
+
+    @staticmethod
+    def apply(profile,take,check):
+        if profile is None:return
+        lut,iris=profile
+        for i,frame in enumerate(take):
+            if i%8==0:check()
+            take[i]=correct(frame,lut)
+            if iris is not None:balance_blue(take[i],iris)
 
 
 def subject_mask(rgb,prob,pet,eyes):

@@ -99,6 +99,44 @@ body[data-mode=demo] .live-only { display: none; }
 }
 #clipInfo { font-size: 14px; margin: -7px 0 19px; }
 #clipInfo p:first-child { display: flex; gap: 7px; align-items: center; color: #a34726; font-weight: 600; margin-bottom: 5px; }
+#durationOptions { margin: -4px 0 15px; font-variant-numeric: tabular-nums; }
+.durationRow {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 9px;
+}
+.durationRow label { margin: 0; }
+.seconds { position: relative; color: var(--grey); }
+.seconds span { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
+#duration {
+  display: block; width: 96px; min-height: 43px; padding: 7px 32px 7px 9px;
+  background: var(--paper); border: 1px solid #ddcdbb; border-radius: 12px;
+  font-size: 17px; color: var(--ink); text-align: center; appearance: textfield;
+}
+#duration::-webkit-inner-spin-button, #duration::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#duration:focus { border-color: var(--terra); outline-offset: 1px; }
+#durationOptions button { min-height: 44px; padding: 8px 3px; font-size: 15px; }
+#durationHint { margin-top: 7px; }
+#duration[aria-invalid=true] { border-color: #ab381e; }
+#durationOptions:has([aria-invalid=true]) #durationHint { color: #ab381e; }
+#clipProgress {
+  display: block; margin: 16px auto 8px; width: min(74%, 252px); height: 8px;
+  accent-color: var(--terra); border: 0; border-radius: 8px; overflow: hidden;
+  background-color: #eaddce;
+}
+#clipProgress::-webkit-progress-bar { background-color: #eaddce; }
+#clipProgress::-webkit-progress-value { background-color: var(--terra); }
+#clipProgress::-moz-progress-bar { background-color: var(--terra); }
+#editDuration { margin: 10px 0 0; padding: 7px 0; color: #a24423; font-size: 14px; font-weight: 600; gap: 5px; }
+#editDuration svg { width: 17px; height: 17px; }
+@media (max-width: 740px) {
+  #durationOptions { margin: 1px 0 12px; }
+  #durationOptions .choices { gap: 6px; }
+  #durationHint { font-size: 12px; }
+  #working { font-size: clamp(23px, 7vw, 30px); }
+}
+@media (min-width: 741px) and (max-height: 860px) {
+  #form:has(#durationOptions:not([hidden])) { padding-block: 20px 34px; }
+}
 #videoResult {
   display: grid;
   grid-template-columns: minmax(0, 340px) minmax(0, 330px);

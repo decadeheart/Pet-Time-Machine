@@ -19,6 +19,7 @@ import webbrowser
 
 from PIL import Image, ImageOps
 from PIL.PngImagePlugin import PngInfo
+from cuda.video_timeline import DEFAULT_SECONDS, MAX_SECONDS, MAX_MP4_BYTES, frame_count
 
 # Set before importing any ML module. Model installation is a separate step.
 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
@@ -69,7 +70,7 @@ class Inference:
     model = None
     video = None
 
-    def render(self, jpeg, pet, month, video, check):
+    def render(self, jpeg, pet, month, video, check, seconds=DEFAULT_SECONDS, progress=None):
         image = decode_photo(jpeg)
         check()
         import torch
@@ -95,7 +96,7 @@ class Inference:
                 self.video = video
             check()
             if video:
-                data, _ = self.model.render(image, pet, check)
+                data, _ = self.model.render(image, pet, check, seconds=seconds, progress=progress)
             else:
                 data, _ = self.model.render(image, pet, month, check=check)
             check()
@@ -109,8 +110,8 @@ class Inference:
 
 class Demo:
     """Never reads user photos. Return only the project-owned sample assets."""
-    def render(self, jpeg, pet, month, video, check):
-        if jpeg or (not video and month != 2):
+    def render(self, jpeg, pet, month, video, check, seconds=DEFAULT_SECONDS, progress=None):
+        if jpeg or seconds != DEFAULT_SECONDS or (not video and month != 2):
             raise InputError("演示模式仅提供内置示例。")
         # Give users a chance to try cancellation in demo mode.
         for _ in range(10):
@@ -139,6 +140,8 @@ class Demo:
 @dataclass
 class Job:
     video: bool
+    seconds: int = DEFAULT_SECONDS
+    completed: int = 0
     stop: threading.Event = field(default_factory=threading.Event)
     created: float = field(default_factory=time.monotonic)
     finished: float = 0
@@ -148,8 +151,12 @@ class Job:
     def check(self):
         if self.stop.is_set():
             raise Cancelled
-        if time.monotonic() - self.created > 1800:
+        if time.monotonic() - self.created > max(1800, self.seconds * 120):
             raise InputError("本次任务用时过长，请检查显卡并重试。")
+
+    def progress(self, completed):
+        self.check()
+        self.completed = completed
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -165,7 +172,8 @@ class LocalServer(ThreadingHTTPServer):
         error, data = "", b""
         try:
             job.check()
-            data = self.engine.render(*args, video=job.video, check=job.check)
+            data = self.engine.render(*args, video=job.video, check=job.check,
+                                      seconds=job.seconds, progress=job.progress)
         except Cancelled:
             return
         except InputError as exc:
@@ -179,6 +187,15 @@ class LocalServer(ThreadingHTTPServer):
             error = "本机生成失败，请检查安装、模型文件和可用显存。"
         with self.lock:
             if not job.stop.is_set():
+                # A tab normally cancels the job after reading it. Bound RAM
+                # for abandoned, completed results even with long videos.
+                retained = sum(len(other.data) for other in self.jobs.values())
+                for key, other in list(self.jobs.items()):
+                    if retained + len(data) <= 2 * MAX_MP4_BYTES:
+                        break
+                    if other.finished:
+                        retained -= len(other.data)
+                        del self.jobs[key]
                 job.data, job.error, job.finished = data, error, time.monotonic()
 
     def service_actions(self):
@@ -203,13 +220,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No request or photo logging.
 
-    def reply(self, status, body=b"", mime=None):
+    def reply(self, status, body=b"", mime=None, *, seconds=None):
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode()
             mime = "application/json; charset=utf-8"
         self.send_response(status)
         if mime:
             self.send_header("Content-Type", mime)
+        if seconds is not None:
+            self.send_header("X-Duration", str(seconds))
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", CSP)
@@ -220,6 +239,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("X-Demo", "1")
         self.end_headers()
         if body and self.command != "HEAD":
+            if len(body) > 3 * 1024**2:
+                self.connection.settimeout(120)
             self.wfile.write(body)
 
     def allowed(self):
@@ -270,13 +291,27 @@ class Handler(BaseHTTPRequestHandler):
         if not job:
             return self.reply(404, {"error": "任务已取消或过期，请重新生成。"})
         if not job.finished:
-            return self.reply(202, {"state": "working", "ahead": 0})
+            state = {"state": "working", "ahead": 0}
+            if video and not s.demo:
+                state.update(completed=job.completed, total=frame_count(job.seconds))
+            return self.reply(202, state)
         if job.error:
             return self.reply(422, {"error": job.error})
-        return self.reply(200, job.data, "video/mp4" if video else "image/png")
+        return self.reply(200, job.data, "video/mp4" if video else "image/png",
+                          seconds=job.seconds if video else None)
 
     def create(self, video):
         s = self.server
+        durations = self.headers.get_all("X-Duration", [])
+        seconds = DEFAULT_SECONDS
+        if durations:
+            if not video or len(durations) != 1 or not re.fullmatch(r"[1-9][0-9]{0,2}", durations[0]):
+                return self.reply(400, {"error": "视频时长须为整数秒。"})
+            seconds = int(durations[0])
+            if seconds > MAX_SECONDS:
+                return self.reply(400, {"error": f"视频时长请填写 1 到 {MAX_SECONDS} 秒。"})
+            if s.demo and seconds != DEFAULT_SECONDS:
+                return self.reply(400, {"error": "演示模式仅提供 5 秒样片。"})
         pet = self.headers.get("X-Pet")
         month = self.headers.get("X-Month", "2")
         if pet not in ("cat", "dog") or month not in ("1", "2", "5"):
@@ -301,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(s.jobs) >= 8:
                     del s.jobs[next(iter(s.jobs))]
                 key = secrets.token_urlsafe(32)
-                job = s.jobs[key] = Job(video)
+                job = s.jobs[key] = Job(video, seconds=seconds)
                 s.executor.submit(s.run_job, job, data, pet, int(month))
         if busy:
             return self.reply(409, {"error": "本机已有任务正在处理，请稍后再试。"})

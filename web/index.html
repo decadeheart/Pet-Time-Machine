@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fcf8f0">
 <meta name="robots" content="noindex,nofollow">
 <title>宠物时光机 · 本地版</title>
-<meta name="description" content="在自己的电脑上用猫咪或狗狗的照片制作 5 秒 AI 舞蹈短片，可保存配乐版和无声版，也能用宠物时光机生成幼年照。">
+<meta name="description" content="在自己的电脑上用猫咪或狗狗的照片制作 AI 舞蹈短片，时长可选 1–300 秒，可保存配乐版和无声版，也能用宠物时光机生成幼年照。">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="paw.svg">
 <script defer src="export.js"></script>
@@ -41,7 +41,7 @@
   <div class="headline">
     <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6"/></svg>萌宠舞蹈 · AI 短片</div>
     <h1>一张照片，<br>让它<span class="accent">跳支舞<svg aria-hidden="true" viewBox="0 0 172 17" preserveAspectRatio="none"><path d="M2 13Q59 -1 168 9Q79 5 36 15"/></svg></span></h1>
-    <p id="heroBlurb">猫咪和狗狗的 5 秒短片，配乐随心选</p>
+    <p id="heroBlurb">自定舞蹈时长，可选配乐或无声</p>
   </div>
   <div class="demoStage">
     <div class="halo" aria-hidden="true"></div>
@@ -96,13 +96,26 @@
 <div class="single"><img id="preview" alt="已选的宠物照片"><button class="outline" id="change"><svg><use href="#photo"/></svg>换一张照片</button></div>
 <div class="options"><button class="plain back">←　返回</button>
 <h2 id="formTitle">先认识一下它</h2>
-<div id="clipInfo" hidden><p><svg><use href="#film"/></svg>5 秒竖屏 MP4 · 配乐版和无声版</p>
+<div id="clipInfo" hidden><p><svg><use href="#film"/></svg><span id="clipFormat">竖屏 MP4 · 配乐版和无声版</span></p>
 <p class="live-only">选单只猫狗的正脸照或全身照，动作因照片而异。</p></div>
 <form id="settings">
 <fieldset><legend>它是</legend><div class="choices pets">
 <button type="button" data-pet="cat" aria-pressed="true"><svg><use href="#cat"/></svg>猫咪</button>
 <button type="button" data-pet="dog" aria-pressed="false"><svg><use href="#dog"/></svg>狗狗</button>
 </div></fieldset>
+<div id="durationOptions" hidden>
+<div class="durationRow">
+<label for="duration">短片时长 <small>1–300 秒</small></label>
+<div class="seconds"><input id="duration" type="number" min="1" max="300" step="1" value="5" required disabled inputmode="numeric" autocomplete="off" aria-describedby="durationHint"><span aria-hidden="true">秒</span></div>
+</div>
+<div class="choices" role="group" aria-label="常用时长">
+<button type="button" data-duration="5" aria-pressed="true">5 秒</button>
+<button type="button" data-duration="10" aria-pressed="false">10 秒</button>
+<button type="button" data-duration="15" aria-pressed="false">15 秒</button>
+<button type="button" data-duration="30" aria-pressed="false">30 秒</button>
+</div>
+<p class="fine" id="durationHint" role="status">可直接输入秒数。时长越长，生成越慢。</p>
+</div>
 <div id="photoOptions"><label for="name">它的名字 <small>选填，会印在纪念卡上</small></label>
 <input id="name" type="text" maxlength="12" autocomplete="off" placeholder="例如，年糕">
 <fieldset class="live-only"><legend>想回到几个月大？</legend><div class="choices ages">
@@ -118,6 +131,7 @@
   <div class="spinner"><img id="spinning" alt=""></div>
   <h2 id="working">时光正在倒转</h2>
   <p id="msg">正在为它准备一张小时候的照片</p>
+  <progress id="clipProgress" aria-label="短片生成进度" max="100" value="0" hidden></progress>
   <p id="elapsed"></p>
   <button class="outline" id="stop">取消生成</button>
 </section>
@@ -139,7 +153,7 @@
 <button class="plain back">←　返回首页</button>
 <button class="plain" id="againVideo"><span id="againLabel">再做一条</span><svg><use href="#arrow"/></svg></button>
 <h2 id="clipTitle"></h2>
-<p id="clipDesc">AI 生成 · 5 秒 · 竖屏 MP4</p>
+<p id="clipDesc">AI 生成 · 竖屏 MP4</p>
 <div id="clipVersions" role="group" aria-label="选择预览、下载和分享的版本" hidden>
 <button id="withMusic" aria-pressed="true" aria-controls="clip"><svg aria-hidden="true"><use href="#soundIcon"/></svg>配乐版</button>
 <button id="withoutMusic" aria-pressed="false" aria-controls="clip"><svg aria-hidden="true"><use href="#muteIcon"/></svg>无声版</button>
@@ -150,6 +164,7 @@
 <button class="outline" id="videoFav"><svg><use href="#heart"/></svg><span>放入相册</span></button>
 </div>
 <p class="fine" id="videoHint"></p>
+<button type="button" class="plain" id="editDuration" hidden><svg aria-hidden="true"><use href="#clock"/></svg>用原照改时长</button>
 </div>
 </section>
 <section id="library" hidden><button class="plain back">←　返回</button><h2>我的相册</h2><p class="fine">仅保存在此浏览器中。清除网站数据后，相册也会清空。</p><div class="grid" id="grid"></div><p id="empty" hidden>还没有收藏的照片或短片。生成后点「放入相册」，就可以在这里重温。</p></section>
